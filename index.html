@@ -1,0 +1,2407 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+<title>حلويات شجرة آدم</title>
+
+<!-- تحسين الخطوط -->
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+
+<!-- إضافة مكتبة أيقونات Font Awesome -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+
+<!-- إضافة Leaflet للخريطة التفاعلية -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+<!-- ملف manifest للتطبيق PWA -->
+<link rel="manifest" href="/manifest.json">
+
+<!-- إعدادات iOS للتطبيق -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="شجرة آدم">
+<meta name="theme-color" content="#6C4BD3">
+
+<style>
+/* متغيرات الألوان */
+:root {
+  --primary: #6C4BD3;
+  --primary-dark: #4B2A9E;
+  --secondary: #FFD54F;
+  --secondary-light: #FFE082;
+  --dark: #0E0E12;
+  --dark-light: #14122A;
+  --card-bg: rgba(27, 23, 54, 0.5);
+  --card-bg-hover: rgba(27, 23, 54, 0.7);
+  --gradient: linear-gradient(135deg, #6C4BD3, #4B2A9E);
+  --gradient-gold: linear-gradient(135deg, #FFD54F, #FFB300);
+  --danger: #ff4444;
+  --danger-dark: #cc0000;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Tajawal', 'Cairo', sans-serif;
+  background: linear-gradient(180deg, #0E0E12, #14122A);
+  color: white;
+  overflow-x: hidden;
+  min-height: 100vh;
+}
+
+/* منع التمرير عند فتح السلة */
+body.cart-open {
+  overflow: hidden;
+}
+
+/* طبقة التعتيم */
+.overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.7);
+  z-index: 1999;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s ease, visibility 0.3s ease;
+  backdrop-filter: blur(3px);
+}
+
+.overlay.active {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* الهيدر */
+.header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 90px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 20px;
+  background: linear-gradient(180deg, #0E0E12, #14122A);
+  z-index: 1000;
+  border-bottom: 2px solid rgba(108,75,211,0.3);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+}
+
+.logo-container {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  height: 100%;
+  padding: 5px 0;
+}
+
+.logo {
+  background: var(--gradient-gold);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-size: 1.2rem;
+  font-weight: 800;
+  font-family: 'Cairo', sans-serif;
+  line-height: 1.3;
+  margin-bottom: 8px;
+}
+
+.logo i {
+  margin-left: 5px;
+  font-size: 1rem;
+  color: #FFD54F;
+  -webkit-text-fill-color: initial;
+}
+
+.welcome-message {
+  font-size: 0.85rem;
+  background: rgba(255, 213, 79, 0.1);
+  color: #FFD54F;
+  padding: 4px 14px;
+  border-radius: 30px;
+  border: 1px solid rgba(255, 213, 79, 0.2);
+  font-weight: 600;
+}
+
+.cart-btn {
+  background: linear-gradient(135deg, rgba(108,75,211,0.9), rgba(75,42,158,0.9));
+  padding: 8px 16px;
+  border-radius: 30px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 700;
+  box-shadow: 0 4px 15px rgba(108,75,211,0.3);
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid rgba(255, 213, 79, 0.2);
+}
+
+.cart-btn:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 25px rgba(108,75,211,0.5);
+  border-color: rgba(255, 213, 79, 0.4);
+}
+
+.cart-btn i {
+  font-size: 1rem;
+  color: #FFD54F;
+}
+
+/* الصفحات */
+.page {
+  position: absolute;
+  top: 90px;
+  left: 0;
+  width: 100%;
+  height: calc(100vh - 90px);
+  opacity: 0;
+  transform: translateX(20px);
+  transition: 0.3s;
+  pointer-events: none;
+  overflow-y: auto;
+  padding: 0;
+}
+
+.page.active {
+  opacity: 1;
+  transform: translateX(0);
+  pointer-events: auto;
+}
+
+/* حاوية الصفحة الرئيسية */
+#categories {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: 15px 15px 20px 15px;
+  min-height: 100%;
+}
+
+/* ===== قسم الفيديو المحسن - بدون علامات يوتيوب وبحجم مناسب ===== */
+.video-section {
+  width: 100%;
+  max-width: 400px;
+  margin: 0 auto 25px auto;
+  text-align: center;
+  position: relative;
+}
+
+.video-section::before {
+  content: '';
+  position: absolute;
+  top: -10px;
+  left: 10%;
+  right: 10%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #FFD54F, #6C4BD3, #FFD54F, transparent);
+  border-radius: 2px;
+}
+
+.video-title {
+  font-size: 1.4rem;
+  font-weight: 800;
+  background: var(--gradient-gold);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin: 15px auto 15px auto;
+  text-align: center;
+  position: relative;
+  width: fit-content;
+  padding-bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.video-title i {
+  color: #FFD54F;
+  font-size: 1.8rem;
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+}
+
+/* حاوية الفيديو - بدون أي فراغات */
+.video-container {
+  position: relative;
+  width: 100%;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 3px solid transparent;
+  background: linear-gradient(45deg, #6C4BD3, #FFD54F, #6C4BD3);
+  background-clip: padding-box;
+  box-shadow: 0 15px 30px rgba(108,75,211,0.4);
+  animation: borderGlow 3s ease-in-out infinite;
+  /* إزالة أي فراغات داخلية */
+  line-height: 0;
+  font-size: 0;
+}
+
+@keyframes borderGlow {
+  0%, 100% { box-shadow: 0 15px 30px rgba(108,75,211,0.4); }
+  50% { box-shadow: 0 20px 40px rgba(255,213,79,0.5); }
+}
+
+/* مشغل الفيديو - يملأ المساحة بالكامل */
+.video-player {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  display: block;
+  background: #000;
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+}
+
+.video-player iframe {
+  position: absolute;
+  top: -60px; /* رفع الفيديو لإخفاء الشريط العلوي */
+  left: -10px; /* إزاحة لليسار قليلاً */
+  width: calc(100% + 20px); /* توسيع لإخفاء الحواف */
+  height: calc(100% + 120px); /* زيادة الارتفاع لإخفاء العناصر */
+  border: none;
+  pointer-events: none; /* منع التفاعل مع الفيديو */
+  transform: scale(1.05); /* تكبير بسيط لإخفاء الحواف */
+}
+
+/* وصف الفيديو */
+.video-description {
+  color: rgba(255,255,255,0.8);
+  margin-top: 12px;
+  font-size: 0.95rem;
+  background: rgba(108,75,211,0.15);
+  padding: 10px 20px;
+  border-radius: 50px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid rgba(255,213,79,0.2);
+}
+
+.video-description i {
+  color: #FFD54F;
+  font-size: 1.1rem;
+}
+
+.video-description span {
+  color: #FFD54F;
+  font-weight: 700;
+}
+
+/* عنوان القسم */
+.section-title {
+  font-size: 1.5rem;
+  font-weight: 800;
+  background: var(--gradient-gold);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin: 0 auto 20px auto;
+  text-align: center;
+  position: relative;
+  width: fit-content;
+  padding-bottom: 8px;
+}
+
+.section-title::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 50px;
+  height: 3px;
+  background: var(--gradient-gold);
+  border-radius: 3px;
+}
+
+/* أقسام المنتجات */
+.products-section {
+  width: 100%;
+  max-width: 400px;
+  margin: 0 auto 25px auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.products-section .grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  width: 100%;
+}
+
+.products-section .card {
+  background: var(--card-bg);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-radius: 18px;
+  padding: 20px;
+  text-align: center;
+  cursor: pointer;
+  border: 1px solid rgba(108,75,211,0.3);
+  transition: all 0.3s ease;
+  box-shadow: 0 6px 15px rgba(0,0,0,0.3);
+  width: 100%;
+  max-width: 350px;
+  margin: 0 auto;
+  position: relative;
+  overflow: hidden;
+}
+
+/* تأثير اللمعان على الكروت */
+.products-section .card::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: linear-gradient(45deg, transparent, rgba(255,255,255,0.05), transparent);
+  transform: rotate(45deg);
+  animation: cardShine 4s infinite;
+  pointer-events: none;
+  z-index: 1;
+}
+
+@keyframes cardShine {
+  0% { transform: translateX(-100%) rotate(45deg); }
+  20% { transform: translateX(100%) rotate(45deg); }
+  100% { transform: translateX(100%) rotate(45deg); }
+}
+
+.products-section .card:hover {
+  transform: translateY(-4px);
+  border-color: #FFD54F;
+  box-shadow: 0 10px 20px rgba(108,75,211,0.4);
+  background: var(--card-bg-hover);
+}
+
+.products-section .card:hover::before {
+  animation-duration: 2s;
+}
+
+.products-section .card img {
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+  border-radius: 14px;
+  border: 1px solid rgba(255,213,79,0.3);
+  margin-bottom: 12px;
+  opacity: 0.9;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+  position: relative;
+  z-index: 2;
+}
+
+.products-section .card:hover img {
+  opacity: 1;
+  transform: scale(1.02);
+}
+
+.products-section .card h4 {
+  margin: 10px 0 5px;
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: white;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.3);
+  position: relative;
+  z-index: 2;
+}
+
+.products-section .card-description {
+  font-size: 1rem;
+  color: #FFD54F;
+  margin-bottom: 5px;
+  position: relative;
+  z-index: 2;
+}
+
+/* قسم المميزات */
+.features-section {
+  width: 100%;
+  max-width: 400px;
+  margin: 0 auto 25px auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.features-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 15px;
+  width: 100%;
+}
+
+.feature-item {
+  background: rgba(27,23,54,0.5);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-radius: 18px;
+  padding: 15px 10px;
+  text-align: center;
+  border: 1px solid rgba(108,75,211,0.3);
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.feature-item::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: linear-gradient(45deg, transparent, rgba(255,255,255,0.05), transparent);
+  transform: rotate(45deg);
+  animation: featureShine 5s infinite;
+  pointer-events: none;
+  z-index: 1;
+}
+
+@keyframes featureShine {
+  0% { transform: translateX(-100%) rotate(45deg); }
+  15% { transform: translateX(100%) rotate(45deg); }
+  100% { transform: translateX(100%) rotate(45deg); }
+}
+
+.feature-item:hover {
+  transform: translateY(-3px);
+  border-color: #FFD54F;
+  background: rgba(27,23,54,0.7);
+}
+
+.feature-item:hover::before {
+  animation-duration: 2.5s;
+}
+
+.feature-item i {
+  font-size: 2rem;
+  background: var(--gradient-gold);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin-bottom: 8px;
+  position: relative;
+  z-index: 2;
+}
+
+.feature-item h5 {
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin-bottom: 5px;
+  color: white;
+  position: relative;
+  z-index: 2;
+}
+
+.feature-item p {
+  font-size: 0.9rem;
+  color: #FFD54F;
+  position: relative;
+  z-index: 2;
+}
+
+/* قسم معلومات الاتصال */
+.contact-section {
+  width: 100%;
+  max-width: 400px;
+  margin: 0 auto 25px auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.contact-card {
+  background: rgba(27,23,54,0.5);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-radius: 20px;
+  padding: 20px;
+  border: 1px solid rgba(255,213,79,0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  position: relative;
+  overflow: hidden;
+}
+
+.contact-card::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: linear-gradient(45deg, transparent, rgba(255,255,255,0.05), transparent);
+  transform: rotate(45deg);
+  animation: contactShine 6s infinite;
+  pointer-events: none;
+  z-index: 1;
+}
+
+@keyframes contactShine {
+  0% { transform: translateX(-100%) rotate(45deg); }
+  10% { transform: translateX(100%) rotate(45deg); }
+  100% { transform: translateX(100%) rotate(45deg); }
+}
+
+.contact-card:hover::before {
+  animation-duration: 3s;
+}
+
+.contact-item {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 12px 15px;
+  background: rgba(108,75,211,0.15);
+  border-radius: 14px;
+  border: 1px solid rgba(255,213,79,0.2);
+  position: relative;
+  z-index: 2;
+  transition: all 0.3s ease;
+}
+
+.contact-item:hover {
+  background: rgba(108,75,211,0.25);
+  transform: translateX(-5px);
+  border-color: #FFD54F;
+}
+
+.contact-item i {
+  width: 45px;
+  height: 45px;
+  background: var(--gradient-gold);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #0E0E12;
+  font-size: 1.2rem;
+  flex-shrink: 0;
+}
+
+.contact-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+}
+
+/* تنسيق الأرقام */
+.contact-number {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #FFD54F;
+  direction: ltr;
+  text-align: left;
+  font-family: 'Orbitron', 'Courier New', monospace;
+  letter-spacing: 2px;
+  text-shadow: 0 0 10px rgba(255,213,79,0.3);
+  background: rgba(0,0,0,0.2);
+  padding: 4px 8px;
+  border-radius: 8px;
+  display: inline-block;
+  width: fit-content;
+}
+
+/* تنسيق البريد الإلكتروني */
+.contact-email {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #FFD54F;
+  direction: ltr;
+  text-align: left;
+  font-family: 'Tajawal', 'Cairo', sans-serif;
+  letter-spacing: 0.5px;
+  background: rgba(108,75,211,0.2);
+  padding: 4px 10px;
+  border-radius: 20px;
+  display: inline-block;
+  border: 1px solid rgba(255,213,79,0.2);
+  width: fit-content;
+}
+
+/* تنسيق العنوان */
+.contact-address {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: white;
+  background: rgba(255,213,79,0.1);
+  padding: 4px 12px;
+  border-radius: 20px;
+  display: inline-block;
+  border-right: 3px solid #FFD54F;
+  width: fit-content;
+}
+
+/* أزرار */
+button {
+  background: linear-gradient(135deg, #6C4BD3, #4B2A9E);
+  color: white;
+  border: none;
+  padding: 12px 16px;
+  border-radius: 14px;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 1rem;
+  width: 100%;
+  margin-top: 10px;
+  font-family: 'Tajawal', sans-serif;
+  transition: all 0.3s ease;
+  border: 1px solid rgba(255,255,255,0.1);
+  box-shadow: 0 4px 10px rgba(108,75,211,0.3);
+}
+
+button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(108,75,211,0.5);
+}
+
+button i {
+  margin-left: 6px;
+}
+
+/* حقول الإدخال */
+input, textarea, select {
+  width: 100%;
+  padding: 12px;
+  margin-top: 8px;
+  border-radius: 14px;
+  background: rgba(20,18,42,0.9);
+  color: white;
+  border: 1px solid rgba(108,75,211,0.4);
+  font-family: 'Tajawal', sans-serif;
+  font-size: 0.95rem;
+  box-sizing: border-box;
+}
+
+input:focus, textarea:focus, select:focus {
+  outline: none;
+  border-color: #FFD54F;
+  box-shadow: 0 0 0 3px rgba(255,213,79,0.15);
+}
+
+/* زر الرجوع */
+.back {
+  color: #FFD54F;
+  margin-bottom: 15px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  font-size: 1rem;
+  font-weight: 700;
+  padding: 8px 16px;
+  background: rgba(108,75,211,0.15);
+  border-radius: 30px;
+  border: 1px solid rgba(255,213,79,0.3);
+}
+
+.back:hover {
+  background: rgba(108,75,211,0.25);
+  transform: translateX(-5px);
+}
+
+.back i {
+  margin-left: 8px;
+}
+
+/* عنوان القسم في صفحة التفاصيل */
+#sectionTitle {
+  font-size: 1.5rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, #FFD54F, #FFB300);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin: 0 0 15px 0;
+  text-align: center;
+  padding-top: 5px;
+}
+
+/* ===== السلة المعدلة ===== */
+.cart {
+  position: fixed;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  max-width: 380px;
+  height: 100vh;
+  background: linear-gradient(180deg, #0E0E12, #14122A);
+  padding: 20px;
+  transition: left 0.3s ease;
+  z-index: 2000;
+  overflow-y: auto;
+  box-shadow: 5px 0 30px rgba(0, 0, 0, 0.6);
+  border: none;
+}
+
+.cart.open {
+  left: 0;
+}
+
+.cart h3 {
+  font-size: 1.6rem;
+  margin: 10px 0 20px 0;
+  color: #FFD54F;
+  text-align: center;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.cart h3 i {
+  font-size: 1.8rem;
+}
+
+.cart h4 {
+  font-size: 1.2rem;
+  margin: 20px 0 10px 0;
+  color: white;
+  border-bottom: 1px solid rgba(108,75,211,0.4);
+  padding-bottom: 8px;
+}
+
+.cart-item {
+  background: transparent;
+  padding: 15px;
+  margin-bottom: 15px;
+  border-radius: 16px;
+  border: 1px solid rgba(108,75,211,0.3);
+  transition: all 0.3s ease;
+}
+
+.cart-item:hover {
+  border-color: #FFD54F;
+  background: rgba(108,75,211,0.1);
+}
+
+.cart-item-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.cart-item-name {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: white;
+}
+
+.cart-item-price {
+  color: #FFD54F;
+  font-weight: 800;
+  font-size: 1.2rem;
+}
+
+.cart-item-details {
+  display: flex;
+  gap: 10px;
+  margin: 5px 0;
+}
+
+.cart-item-weight {
+  display: inline-block;
+  background: rgba(108,75,211,0.4);
+  padding: 5px 12px;
+  border-radius: 25px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  border: 1px solid rgba(255,213,79,0.3);
+}
+
+.cart-item-quantity {
+  display: inline-block;
+  background: rgba(255,213,79,0.2);
+  padding: 5px 12px;
+  border-radius: 25px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  border: 1px solid #FFD54F;
+  color: #FFD54F;
+}
+
+.cart-item-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 10px;
+  border-top: 1px dashed rgba(255,213,79,0.2);
+  padding-top: 10px;
+}
+
+.cart-item-footer .delete-btn {
+  background: rgba(255,68,68,0.15);
+  border: 1px solid rgba(255,68,68,0.4);
+  color: #ff4444;
+  cursor: pointer;
+  font-size: 0.9rem;
+  padding: 8px 12px;
+  border-radius: 12px;
+  transition: all 0.3s ease;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: auto;
+  margin: 0;
+}
+
+.cart-item-footer .delete-btn:hover {
+  background: rgba(255,68,68,0.25);
+  transform: scale(1.05);
+}
+
+/* زر حذف الكل */
+.clear-cart-btn {
+  background: linear-gradient(135deg, #ff4444, #cc0000);
+  margin-top: 15px;
+  padding: 12px;
+  border-radius: 14px;
+  font-size: 1rem;
+  font-weight: 700;
+  border: 1px solid rgba(255,255,255,0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.clear-cart-btn:hover {
+  background: linear-gradient(135deg, #ff6666, #ff4444);
+  box-shadow: 0 5px 14px rgba(255,68,68,0.4);
+}
+
+/* المجموع */
+.total {
+  color: #FFD54F;
+  margin: 20px 0;
+  font-size: 1.3rem;
+  font-weight: 800;
+  text-align: left;
+  padding: 12px 15px;
+  background: rgba(108,75,211,0.2);
+  border-radius: 14px;
+  border: 1px solid rgba(255,213,79,0.3);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.total span:first-child {
+  color: white;
+  font-size: 1.1rem;
+}
+
+/* ===== خيارات الدفع ===== */
+.payment-options {
+  background: rgba(27,23,54,0.5);
+  border-radius: 16px;
+  padding: 15px;
+  margin: 15px 0;
+  border: 1px solid rgba(255,213,79,0.3);
+}
+
+.payment-option {
+  display: flex;
+  align-items: center;
+  padding: 12px 15px;
+  margin: 8px 0;
+  background: rgba(108,75,211,0.15);
+  border-radius: 12px;
+  border: 1px solid rgba(255,213,79,0.2);
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.payment-option:hover {
+  background: rgba(108,75,211,0.25);
+  border-color: #FFD54F;
+}
+
+.payment-option input[type="radio"] {
+  width: 20px;
+  height: 20px;
+  margin-left: 12px;
+  accent-color: #FFD54F;
+  cursor: pointer;
+}
+
+.payment-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1rem;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.payment-label i {
+  color: #FFD54F;
+  font-size: 1.2rem;
+}
+
+/* منطقة رفع الصورة */
+.transfer-upload {
+  background: rgba(27,23,54,0.5);
+  border-radius: 16px;
+  padding: 20px;
+  margin: 15px 0;
+  border: 1px solid rgba(255,213,79,0.3);
+  animation: slideDown 0.3s ease;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.account-instruction {
+  background: rgba(255,213,79,0.15);
+  color: white;
+  font-size: 1rem;
+  padding: 15px;
+  margin: 0 0 15px 0;
+  border-radius: 50px;
+  text-align: center;
+  border: 1px solid rgba(255,213,79,0.4);
+  font-family: 'Tajawal', sans-serif;
+  direction: rtl;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+}
+
+.account-instruction i {
+  color: #FFD54F;
+  margin-left: 8px;
+  font-size: 1.1rem;
+}
+
+.account-instruction span {
+  color: #FFD54F;
+  font-weight: 800;
+  font-size: 1.1rem;
+  background: rgba(108,75,211,0.3);
+  padding: 5px 15px;
+  border-radius: 30px;
+  margin: 0 8px;
+  display: inline-block;
+  direction: ltr;
+  font-family: 'Orbitron', monospace;
+  letter-spacing: 2px;
+}
+
+/* حقل اختيار الملف */
+.file-input-wrapper {
+  position: relative;
+  width: 100%;
+  margin-bottom: 15px;
+}
+
+.file-input-wrapper input[type="file"] {
+  position: absolute;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  top: 0;
+  right: 0;
+  cursor: pointer;
+  z-index: 10;
+}
+
+.file-input-button {
+  background: linear-gradient(135deg, #6C4BD3, #4B2A9E);
+  border: 2px dashed #FFD54F;
+  border-radius: 16px;
+  padding: 25px 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  width: 100%;
+  position: relative;
+  z-index: 5;
+}
+
+.file-input-button:hover {
+  background: rgba(108,75,211,0.4);
+  border-color: #6C4BD3;
+  transform: scale(1.02);
+}
+
+.file-input-button i {
+  font-size: 2.5rem;
+  color: #FFD54F;
+  margin-bottom: 10px;
+  display: block;
+}
+
+.file-input-button span {
+  display: block;
+  font-size: 1rem;
+  color: white;
+  margin-bottom: 5px;
+  font-weight: 600;
+}
+
+.file-input-button small {
+  color: rgba(255,255,255,0.6);
+  font-size: 0.8rem;
+  display: block;
+}
+
+.file-name {
+  background: rgba(108,75,211,0.2);
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin-top: 10px;
+  font-size: 0.9rem;
+  color: #FFD54F;
+  text-align: center;
+  border: 1px solid rgba(255,213,79,0.2);
+  word-break: break-all;
+}
+
+.preview-area {
+  position: relative;
+  margin-top: 15px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2px solid #FFD54F;
+  box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+}
+
+.preview-area img {
+  width: 100%;
+  max-height: 200px;
+  object-fit: contain;
+  display: block;
+  background: rgba(0,0,0,0.5);
+}
+
+.remove-image {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: rgba(255,68,68,0.9);
+  color: white;
+  border: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  padding: 0;
+  margin: 0;
+  transition: all 0.3s ease;
+  border: 1px solid white;
+}
+
+.remove-image:hover {
+  background: #ff4444;
+  transform: scale(1.1);
+}
+
+/* زر واتساب */
+.checkout-btn {
+  background: linear-gradient(135deg, #25D366, #128C7E);
+  color: white;
+  margin-top: 20px;
+  padding: 15px;
+  border-radius: 16px;
+  text-align: center;
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 1.2rem;
+  box-shadow: 0 6px 18px rgba(37,211,102,0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transition: all 0.3s ease;
+  border: 1px solid rgba(255,255,255,0.1);
+}
+
+.checkout-btn:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 25px rgba(37,211,102,0.5);
+}
+
+.checkout-btn i {
+  font-size: 1.3rem;
+}
+
+/* حاوية الخريطة */
+.map-container {
+  width: 100%;
+  height: 240px;
+  margin-top: 15px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 2px solid #6C4BD3;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+}
+
+#map {
+  width: 100%;
+  height: 100%;
+}
+
+.leaflet-control-zoom {
+  display: none !important;
+}
+
+.location-marker {
+  background: #FFD54F;
+  border: 3px solid #6C4BD3;
+  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  box-shadow: 0 0 15px rgba(255,213,79,0.6);
+}
+
+.location-info {
+  font-size: 0.9rem;
+  color: rgba(255,255,255,0.8);
+  margin-top: 8px;
+  padding: 10px;
+  background: rgba(108,75,211,0.15);
+  border-radius: 12px;
+  text-align: center;
+  direction: ltr;
+}
+
+/* صفحة التفاصيل */
+#details {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+#details .back {
+  margin: 10px 15px 5px 15px;
+}
+
+#details .grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+  width: 100%;
+  padding: 0 15px 20px 15px;
+  margin: 0;
+}
+
+#details .card {
+  background: var(--card-bg);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-radius: 18px;
+  padding: 20px;
+  text-align: center;
+  border: 1px solid rgba(108,75,211,0.3);
+  transition: all 0.3s ease;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+  width: 100%;
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 0;
+}
+
+#details .card::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: linear-gradient(45deg, transparent, rgba(255,255,255,0.05), transparent);
+  transform: rotate(45deg);
+  animation: detailShine 5s infinite;
+  pointer-events: none;
+  z-index: 1;
+}
+
+@keyframes detailShine {
+  0% { transform: translateX(-100%) rotate(45deg); }
+  15% { transform: translateX(100%) rotate(45deg); }
+  100% { transform: translateX(100%) rotate(45deg); }
+}
+
+#details .card:hover {
+  transform: translateY(-4px);
+  border-color: #FFD54F;
+  box-shadow: 0 15px 30px rgba(108,75,211,0.5);
+  background: var(--card-bg-hover);
+}
+
+#details .card:hover::before {
+  animation-duration: 2.5s;
+}
+
+#details .card img {
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+  border-radius: 14px;
+  border: 1px solid rgba(255,213,79,0.3);
+  margin-bottom: 15px;
+  opacity: 0.95;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+  position: relative;
+  z-index: 2;
+}
+
+#details .card:hover img {
+  opacity: 1;
+  transform: scale(1.02);
+}
+
+#details .card h4 {
+  margin: 8px 0 5px;
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: white;
+  position: relative;
+  z-index: 2;
+}
+
+#details .card-description {
+  font-size: 1rem;
+  color: #FFD54F;
+  margin-bottom: 10px;
+  position: relative;
+  z-index: 2;
+}
+
+.base-price {
+  color: rgba(255,255,255,0.7);
+  font-size: 0.95rem;
+  margin: 5px 0;
+  position: relative;
+  z-index: 2;
+}
+
+.weight-select {
+  margin: 15px 0;
+  padding: 10px;
+  background: rgba(108,75,211,0.15);
+  border-radius: 12px;
+  position: relative;
+  z-index: 2;
+}
+
+.weight-select label {
+  display: block;
+  font-size: 0.95rem;
+  color: #FFD54F;
+  margin-bottom: 8px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.weight-options {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+
+.weight-option {
+  flex: 1;
+  background: rgba(20,18,42,0.9);
+  border: 1px solid rgba(108,75,211,0.4);
+  border-radius: 10px;
+  padding: 8px 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: white;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.2s ease;
+}
+
+.weight-option:hover {
+  background: rgba(108,75,211,0.4);
+  border-color: #FFD54F;
+}
+
+.weight-option.selected {
+  background: linear-gradient(135deg, #6C4BD3, #4B2A9E);
+  border-color: #FFD54F;
+}
+
+.quantity-selector {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  margin: 15px 0;
+  position: relative;
+  z-index: 2;
+}
+
+.quantity-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #6C4BD3, #4B2A9E);
+  color: white;
+  font-size: 1.8rem;
+  font-weight: bold;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s ease;
+  margin: 0;
+  padding: 0;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+}
+
+.quantity-btn:hover {
+  transform: scale(1.1);
+  background: linear-gradient(135deg, #FFD54F, #FFB300);
+  color: #0E0E12;
+}
+
+.quantity-btn:active {
+  transform: scale(0.95);
+}
+
+.quantity-number {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #FFD54F;
+  min-width: 50px;
+  text-align: center;
+  background: rgba(0,0,0,0.3);
+  padding: 5px 10px;
+  border-radius: 30px;
+  border: 1px solid rgba(255,213,79,0.3);
+}
+
+.total-price {
+  font-size: 1.2rem;
+  color: white;
+  background: rgba(108,75,211,0.2);
+  padding: 10px 15px;
+  border-radius: 30px;
+  margin: 15px 0;
+  text-align: center;
+  border: 1px solid rgba(255,213,79,0.3);
+  position: relative;
+  z-index: 2;
+}
+
+.total-price span {
+  color: #FFD54F;
+  font-weight: 800;
+  font-size: 1.4rem;
+}
+
+#details .card button {
+  padding: 12px 15px;
+  font-size: 1.1rem;
+  margin-top: 10px;
+  position: relative;
+  z-index: 2;
+  background: linear-gradient(135deg, #FFD54F, #FFB300);
+  color: #0E0E12;
+  font-weight: 800;
+}
+
+#details .card button i {
+  color: #0E0E12;
+}
+
+#details .card button:hover {
+  background: linear-gradient(135deg, #FFB300, #FFD54F);
+  transform: translateY(-2px);
+}
+
+.empty-cart {
+  text-align: center;
+  color: rgba(255,255,255,0.6);
+  padding: 40px 20px;
+  background: rgba(27,23,54,0.5);
+  border-radius: 20px;
+}
+
+.empty-cart i {
+  font-size: 3rem;
+  margin-bottom: 15px;
+  color: #6C4BD3;
+}
+
+::-webkit-scrollbar {
+  width: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(255,255,255,0.05);
+}
+
+::-webkit-scrollbar-thumb {
+  background: #6C4BD3;
+  border-radius: 10px;
+}
+
+.fixed-image {
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+  border-radius: 14px;
+  opacity: 0.9;
+}
+
+.small-image {
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+  border-radius: 14px;
+  opacity: 0.9;
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo-container">
+    <div class="logo"><i class="fas fa-cake-candles"></i> حلويات شجرة آدم</div>
+    <div class="welcome-message">👋 أهلاً وسهلاً بكم</div>
+  </div>
+  <div class="cart-btn" onclick="toggleCart()">
+    <i class="fas fa-shopping-cart"></i> السلة (<span id="cartCount">0</span>)
+  </div>
+</div>
+
+<!-- الصفحة الرئيسية -->
+<div id="categories" class="page active">
+  
+  <!-- ===== قسم الفيديو المحسن - بدون علامات يوتيوب ===== -->
+  <div class="video-section">
+    <h2 class="video-title">
+      <i class="fas fa-play-circle"></i>
+      شاهد تشكيلتنا
+      <i class="fas fa-cookie-bite"></i>
+    </h2>
+    
+    <div class="video-container">
+      <!-- حاوية الفيديو - سيتم تحميلها عبر YouTube API -->
+      <div id="youtube-player" class="video-player"></div>
+    </div>
+    
+    <div class="video-description">
+      <i class="fas fa-crown"></i>
+      تعرف على تشكيلتنا المميزة من الحلويات الشرقية والغربية
+      <span>🎂</span>
+    </div>
+  </div>
+
+  <!-- قسم بقلاوة -->
+  <div class="products-section">
+    <h2 class="section-title">🥟 بقلاوة (10) 🔥</h2>
+    <div class="grid">
+      <div class="card" onclick="openCategoryDetails('بقلاوة')">
+        <img src="https://i.postimg.cc/sfN7tP0d/28484ab62cfa044ac8d8fa9eba1a8dd8.jpg" class="fixed-image">
+        <h4>بقلاوة بالفستق</h4>
+        <p class="card-description">10 أصناف فاخرة</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- قسم كيكات -->
+  <div class="products-section">
+    <h2 class="section-title">🍰 كيكات (5) 🔥</h2>
+    <div class="grid">
+      <div class="card" onclick="openCategoryDetails('كيكات')">
+        <img src="https://images.unsplash.com/photo-1606313564200-e75d5e30476c" class="fixed-image">
+        <h4>كيكات</h4>
+        <p class="card-description">5 أنواع فاخرة</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- قسم مكسرات -->
+  <div class="products-section">
+    <h2 class="section-title">🥜 مكسرات (20) 🔥</h2>
+    <div class="grid">
+      <div class="card" onclick="openCategoryDetails('مكسرات')">
+        <img src="https://i.postimg.cc/rs3VQwjT/10446544282e575e830d11a3a4c190e4.jpg" class="fixed-image">
+        <h4>مكسرات</h4>
+        <p class="card-description">20 نوع فاخر</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- قسم جوكليت -->
+  <div class="products-section">
+    <h2 class="section-title">🍫 جوكليت (20) 🔥</h2>
+    <div class="grid">
+      <div class="card" onclick="openCategoryDetails('جوكليت')">
+        <img src="https://i.postimg.cc/SQ6W9GY4/9ef2c86cf48b3ce4068a22b30e090b79.jpg" class="fixed-image">
+        <h4>جوكليت</h4>
+        <p class="card-description">20 نوع فاخر</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- قسم المميزات -->
+  <div class="features-section">
+    <h2 class="section-title">✨ مميزاتنا</h2>
+    <div class="features-grid">
+      <div class="feature-item">
+        <i class="fas fa-clock"></i>
+        <h5>خدمة 24 ساعة</h5>
+        <p>نعمل طوال أيام الأسبوع</p>
+      </div>
+      <div class="feature-item">
+        <i class="fas fa-truck"></i>
+        <h5>توصيل سريع</h5>
+        <p>في غضون 30-45 دقيقة</p>
+      </div>
+      <div class="feature-item">
+        <i class="fas fa-heart"></i>
+        <h5>جودة عالية</h5>
+        <p>أفضل المكونات</p>
+      </div>
+      <div class="feature-item">
+        <i class="fas fa-leaf"></i>
+        <h5>منتجات طازجة</h5>
+        <p>نخبز يومياً</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- قسم معلومات الاتصال -->
+  <div class="contact-section">
+    <h2 class="section-title">📞 تواصل معنا</h2>
+    <div class="contact-card">
+      <!-- رقم 1 -->
+      <div class="contact-item">
+        <i class="fas fa-phone"></i>
+        <div class="contact-info">
+          <span class="contact-number">07700532376</span>
+        </div>
+      </div>
+      
+      <!-- رقم 2 -->
+      <div class="contact-item">
+        <i class="fas fa-phone"></i>
+        <div class="contact-info">
+          <span class="contact-number">07815662242</span>
+        </div>
+      </div>
+      
+      <!-- البريد الإلكتروني -->
+      <div class="contact-item">
+        <i class="fas fa-envelope"></i>
+        <div class="contact-info">
+          <span class="contact-email">info@shajaratadam.com</span>
+        </div>
+      </div>
+      
+      <!-- العنوان -->
+      <div class="contact-item">
+        <i class="fas fa-map-marker-alt"></i>
+        <div class="contact-info">
+          <span class="contact-address">القرنة - قرب شجرة آدم</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- صفحة التفاصيل -->
+<div id="details" class="page">
+  <div class="back" onclick="goBack()"><i class="fas fa-arrow-right"></i> رجوع للقائمة</div>
+  <h3 id="sectionTitle"></h3>
+  <div class="grid" id="productsGrid"></div>
+</div>
+
+<!-- طبقة التعتيم -->
+<div class="overlay" id="overlay" onclick="closeCart()"></div>
+
+<!-- السلة -->
+<div class="cart" id="cartSidebar">
+  <div class="back" onclick="closeCart()"><i class="fas fa-arrow-right"></i> العودة للتسوق</div>
+  <h3><i class="fas fa-shopping-bag"></i> سلة المشتريات</h3>
+  <div id="cartItems"></div>
+  <div class="total" id="totalPrice"><span>المجموع:</span> <span>0 د.ع</span></div>
+  <button class="clear-cart-btn" onclick="clearCart()"><i class="fas fa-trash-alt"></i> تفريغ السلة</button>
+  
+  <h4><i class="fas fa-user"></i> بيانات الزبون</h4>
+  <input id="customerName" placeholder="الاسم الكامل">
+  <input id="customerPhone" placeholder="رقم الهاتف">
+  <textarea id="customerAddress" placeholder="العنوان الكامل" rows="2"></textarea>
+  
+  <!-- ===== خيارات الدفع ===== -->
+  <div class="payment-options">
+    <h4><i class="fas fa-credit-card"></i> طريقة الدفع</h4>
+    
+    <label class="payment-option">
+      <input type="radio" name="paymentMethod" value="cash" checked>
+      <span class="payment-label">
+        <i class="fas fa-money-bill-wave"></i>
+        الدفع عند الاستلام (كاش)
+      </span>
+    </label>
+    
+    <label class="payment-option">
+      <input type="radio" name="paymentMethod" value="transfer">
+      <span class="payment-label">
+        <i class="fas fa-exchange-alt"></i>
+        تحويل بنكي (كي كارد)
+      </span>
+    </label>
+  </div>
+
+  <!-- منطقة رفع الصورة -->
+  <div class="transfer-upload" id="transferUpload" style="display: none;">
+    <div class="account-instruction">
+      <i class="fas fa-hand-holding-usd"></i>
+      أرسل مبلغ على هذا الرقم 
+      <span>4180451504</span>
+    </div>
+    
+    <div class="file-input-wrapper">
+      <input type="file" id="fileInput" accept="image/*">
+      <div class="file-input-button">
+        <i class="fas fa-cloud-upload-alt"></i>
+        <span>اختر صورة وصل التحويل</span>
+        <small>JPG, PNG, GIF (حد أقصى 5 ميجابايت)</small>
+      </div>
+    </div>
+    
+    <div id="fileNameDisplay" class="file-name" style="display: none;">
+      <i class="fas fa-file-image"></i>
+      <span id="selectedFileName"></span>
+    </div>
+    
+    <div class="preview-area" id="previewArea" style="display: none;">
+      <img id="previewImage" src="#" alt="صورة التحويل">
+      <button class="remove-image" onclick="removeImage()">✖</button>
+    </div>
+  </div>
+  
+  <button onclick="getLocation()"><i class="fas fa-location-dot"></i> تحديد موقعي</button>
+  <button onclick="confirmLocation()"><i class="fas fa-map-pin"></i> تأكيد العنوان</button>
+  
+  <div class="map-container"><div id="map"></div></div>
+  <div id="locationInfo" class="location-info">📍 الإحداثيات: 47.430539, 31.017559</div>
+  
+  <div class="checkout-btn" onclick="sendOrder()"><i class="fab fa-whatsapp"></i> إتمام الطلب</div>
+</div>
+
+<!-- تحميل المكتبات -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+
+<!-- YouTube API للفيديو النظيف -->
+<script>
+// تحميل YouTube API
+var tag = document.createElement('script');
+tag.src = "https://www.youtube.com/iframe_api";
+var firstScriptTag = document.getElementsByTagName('script')[0];
+firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+
+var player;
+function onYouTubeIframeAPIReady() {
+  player = new YT.Player('youtube-player', {
+    videoId: 'dQw4w9WgXcQ', // غير هذا الرابط برابط الفيديو الخاص بك
+    playerVars: {
+      'autoplay': 1,
+      'mute': 1,
+      'controls': 0,
+      'disablekb': 1,
+      'fs': 0,
+      'iv_load_policy': 3,
+      'modestbranding': 1,
+      'playsinline': 1,
+      'rel': 0,
+      'showinfo': 0,
+      'loop': 1,
+      'playlist': 'dQw4w9WgXcQ'
+    },
+    events: {
+      'onReady': onPlayerReady
+    }
+  });
+}
+
+function onPlayerReady(event) {
+  event.target.playVideo();
+  
+  // تعديل iframe بعد التحميل
+  setTimeout(function() {
+    const iframe = document.querySelector('#youtube-player iframe');
+    if (iframe) {
+      // تطبيق التعديلات على iframe
+      iframe.style.pointerEvents = 'none';
+      iframe.style.top = '-60px';
+      iframe.style.left = '-10px';
+      iframe.style.width = 'calc(100% + 20px)';
+      iframe.style.height = 'calc(100% + 120px)';
+      iframe.style.transform = 'scale(1.05)';
+    }
+  }, 2000);
+}
+</script>
+
+<script>
+// تهيئة المتغيرات
+let shoppingCart = JSON.parse(localStorage.getItem("cartData")) || [];
+let lat = null, lng = null;
+let confirmedLocation = "";
+let storePhone = "9647700532376";
+let map, marker, isMapInitialized = false;
+let selectedWeights = {};
+let quantities = {};
+
+// متغيرات الدفع
+let paymentMethod = 'cash';
+let transferImage = null;
+
+const QURNAH_LAT = 31.017559;
+const QURNAH_LNG = 47.430539;
+
+// بيانات المنتجات
+const productsData = {
+  "بقلاوة بالفستق الحلبي": {name: "بقلاوة بالفستق الحلبي", basePrice: 25000, image: "https://i.postimg.cc/sfN7tP0d/28484ab62cfa044ac8d8fa9eba1a8dd8.jpg", description: "طبقات هشة وحشوة فاخرة"},
+  "بقلاوة بالجوز": {name: "بقلاوة بالجوز", basePrice: 22000, image: "https://images.unsplash.com/photo-1668236543090-82d5f2e5b5b5?w=600", description: "حشوة الجوز الفاخر"},
+  "بقلاوة مشكلة": {name: "بقلاوة مشكلة", basePrice: 24000, image: "https://images.unsplash.com/photo-1668236543090-82d5f2e5b5b5?w=600", description: "توليفة رائعة"},
+  "بقلاوة بالفستق والجوز": {name: "بقلاوة بالفستق والجوز", basePrice: 26000, image: "https://images.unsplash.com/photo-1668236543090-82d5f2e5b5b5?w=600", description: "خليط رائع"},
+  "بقلاوة باللوز": {name: "بقلاوة باللوز", basePrice: 23000, image: "https://images.unsplash.com/photo-1668236543090-82d5f2e5b5b5?w=600", description: "حشوة اللوز الفاخر"},
+  "بقلاوة بالكاجو": {name: "بقلاوة بالكاجو", basePrice: 27000, image: "https://images.unsplash.com/photo-1668236543090-82d5f2e5b5b5?w=600", description: "بنكهة الكاجو"},
+  "بقلاوة بالفستق السوري": {name: "بقلاوة بالفستق السوري", basePrice: 28000, image: "https://images.unsplash.com/photo-1668236543090-82d5f2e5b5b5?w=600", description: "فاخرة جداً"},
+  "بقلاوة بالفستق الإيراني": {name: "بقلاوة بالفستق الإيراني", basePrice: 29000, image: "https://images.unsplash.com/photo-1668236543090-82d5f2e5b5b5?w=600", description: "ممتازة"},
+  "بقلاوة بالجوز والقرفة": {name: "بقلاوة بالجوز والقرفة", basePrice: 23500, image: "https://images.unsplash.com/photo-1668236543090-82d5f2e5b5b5?w=600", description: "نكهة القرفة"},
+  "بقلاوة بالفستق والزعفران": {name: "بقلاوة بالفستق والزعفران", basePrice: 30000, image: "https://images.unsplash.com/photo-1668236543090-82d5f2e5b5b5?w=600", description: "فاخرة بالزعفران"},
+  "كيك لوتس": {name: "كيك لوتس", basePrice: 18000, image: "https://images.unsplash.com/photo-1606313564200-e75d5e30476c", description: "مع قطع البسكويت المقرمش"},
+  "كيك شوكولاتة": {name: "كيك شوكولاتة", basePrice: 15000, image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587", description: "بأجود الشوكولاتة"},
+  "كيك رد فلفت": {name: "كيك رد فلفت", basePrice: 19000, image: "https://images.unsplash.com/photo-1606312619070-d48b4c652a52", description: "الطعم الملكي"},
+  "كيك جزر": {name: "كيك جزر", basePrice: 17000, image: "https://images.unsplash.com/photo-1559620192-032c4bc4674e", description: "بالجوز والقرفة"},
+  "تشيز كيك": {name: "تشيز كيك", basePrice: 20000, image: "https://images.unsplash.com/photo-1533134242443-d4fd215305ad", description: "بالتوت والفستق"},
+  "فستق حلبي": {name: "فستق حلبي", basePrice: 30000, image: "https://i.postimg.cc/rs3VQwjT/10446544282e575e830d11a3a4c190e4.jpg", description: "فاخر وعالي الجودة"},
+  "كاجو": {name: "كاجو", basePrice: 28000, image: "https://images.unsplash.com/photo-1668236543090-82d5f2e5b5b5?w=600", description: "طازج ومحمص"},
+  "لوز": {name: "لوز", basePrice: 25000, image: "https://images.unsplash.com/photo-1668236543090-82d5f2e5b5b5?w=600", description: "طازج"},
+  "جوز": {name: "جوز", basePrice: 24000, image: "https://images.unsplash.com/photo-1668236543090-82d5f2e5b5b5?w=600", description: "طازج"},
+  "بندق": {name: "بندق", basePrice: 26000, image: "https://images.unsplash.com/photo-1668236543090-82d5f2e5b5b5?w=600", description: "طازج"},
+  "فستق إيراني": {name: "فستق إيراني", basePrice: 32000, image: "https://images.unsplash.com/photo-1668236543090-82d5f2e5b5b5?w=600", description: "فاخر"},
+  "فستق تركي": {name: "فستق تركي", basePrice: 31000, image: "https://images.unsplash.com/photo-1668236543090-82d5f2e5b5b5?w=600", description: "ممتاز"},
+  "فستق أمريكي": {name: "فستق أمريكي", basePrice: 29000, image: "https://images.unsplash.com/photo-1668236543090-82d5f2e5b5b5?w=600", description: "جيد"},
+  "فستق صيني": {name: "فستق صيني", basePrice: 27000, image: "https://images.unsplash.com/photo-1668236543090-82d5f2e5b5b5?w=600", description: "اقتصادي"},
+  "فستق محمص": {name: "فستق محمص", basePrice: 28000, image: "https://images.unsplash.com/photo-1668236543090-82d5f2e5b5b5?w=600", description: "مملح"},
+  "فستق طازج": {name: "فستق طازج", basePrice: 30000, image: "https://images.unsplash.com/photo-1668236543090-82d5f2e5b5b5?w=600", description: "طازج"},
+  "فستق مقشر": {name: "فستق مقشر", basePrice: 33000, image: "https://images.unsplash.com/photo-1668236543090-82d5f2e5b5b5?w=600", description: "جاهز للأكل"},
+  "فستق بقشره": {name: "فستق بقشره", basePrice: 25000, image: "https://images.unsplash.com/photo-1668236543090-82d5f2e5b5b5?w=600", description: "بقشره"},
+  "كاجو محمص": {name: "كاجو محمص", basePrice: 29000, image: "https://images.unsplash.com/photo-1668236543090-82d5f2e5b5b5?w=600", description: "محمص"},
+  "كاجو ني": {name: "كاجو ني", basePrice: 27000, image: "https://images.unsplash.com/photo-1668236543090-82d5f2e5b5b5?w=600", description: "ني"},
+  "لوز محمص": {name: "لوز محمص", basePrice: 26000, image: "https://images.unsplash.com/photo-1668236543090-82d5f2e5b5b5?w=600", description: "محمص"},
+  "لوز ني": {name: "لوز ني", basePrice: 24000, image: "https://images.unsplash.com/photo-1668236543090-82d5f2e5b5b5?w=600", description: "ني"},
+  "جوز محمص": {name: "جوز محمص", basePrice: 25000, image: "https://images.unsplash.com/photo-1668236543090-82d5f2e5b5b5?w=600", description: "محمص"},
+  "جوز ني": {name: "جوز ني", basePrice: 23000, image: "https://images.unsplash.com/photo-1668236543090-82d5f2e5b5b5?w=600", description: "ني"},
+  "بندق محمص": {name: "بندق محمص", basePrice: 27000, image: "https://images.unsplash.com/photo-1668236543090-82d5f2e5b5b5?w=600", description: "محمص"},
+  "جوكليت": {name: "جوكليت", basePrice: 18000, image: "https://i.postimg.cc/SQ6W9GY4/9ef2c86cf48b3ce4068a22b30e090b79.jpg", description: "شوكولاتة فاخرة"},
+  "شوكولاتة بلجيكية": {name: "شوكولاتة بلجيكية", basePrice: 22000, image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600", description: "بالحليب والبندق"},
+  "شوكولاتة سويسرية": {name: "شوكولاتة سويسرية", basePrice: 24000, image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600", description: "فاخرة"},
+  "شوكولاتة بالحليب": {name: "شوكولاتة بالحليب", basePrice: 19000, image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600", description: "بالحليب"},
+  "شوكولاتة داكنة": {name: "شوكولاتة داكنة", basePrice: 20000, image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600", description: "70% كاكاو"},
+  "شوكولاتة بيضاء": {name: "شوكولاتة بيضاء", basePrice: 19000, image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600", description: "بالفانيليا"},
+  "شوكولاتة بالبندق": {name: "شوكولاتة بالبندق", basePrice: 21000, image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600", description: "بقطع البندق"},
+  "شوكولاتة بالفستق": {name: "شوكولاتة بالفستق", basePrice: 23000, image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600", description: "بالفستق الحلبي"},
+  "شوكولاتة باللوز": {name: "شوكولاتة باللوز", basePrice: 22000, image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600", description: "باللوز"},
+  "شوكولاتة بالكراميل": {name: "شوكولاتة بالكراميل", basePrice: 20000, image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600", description: "بحشوة الكراميل"},
+  "شوكولاتة بملح البحر": {name: "شوكولاتة بملح البحر", basePrice: 21000, image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600", description: "مميزة"},
+  "شوكولاتة مشكلة": {name: "شوكولاتة مشكلة", basePrice: 20000, image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600", description: "توليفة رائعة"},
+  "ترافل شوكولاتة": {name: "ترافل شوكولاتة", basePrice: 25000, image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600", description: "فاخرة"},
+  "شوكولاتة مع حبوب": {name: "شوكولاتة مع حبوب", basePrice: 21000, image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600", description: "بالكريسبي"},
+  "شوكولاتة برتقال": {name: "شوكولاتة برتقال", basePrice: 20000, image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600", description: "نكهة البرتقال"},
+  "شوكولاتة نعناع": {name: "شوكولاتة نعناع", basePrice: 20000, image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600", description: "بالنعناع"},
+  "شوكولاتة فراولة": {name: "شوكولاتة فراولة", basePrice: 19000, image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600", description: "بالفراولة"},
+  "شوكولاتة موكا": {name: "شوكولاتة موكا", basePrice: 21000, image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600", description: "بنكهة القهوة"},
+  "شوكولاتة كراميل": {name: "شوكولاتة كراميل", basePrice: 20000, image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600", description: "بحشوة الكراميل"},
+  "شوكولاتة بندق كاملة": {name: "شوكولاتة بندق كاملة", basePrice: 23000, image: "https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=600", description: "بالبندق الكامل"}
+};
+
+// قوائم المنتجات حسب القسم
+const categoryProducts = {
+  "بقلاوة": [
+    "بقلاوة بالفستق الحلبي", "بقلاوة بالجوز", "بقلاوة مشكلة", "بقلاوة بالفستق والجوز",
+    "بقلاوة باللوز", "بقلاوة بالكاجو", "بقلاوة بالفستق السوري", "بقلاوة بالفستق الإيراني",
+    "بقلاوة بالجوز والقرفة", "بقلاوة بالفستق والزعفران"
+  ],
+  "كيكات": ["كيك لوتس", "كيك شوكولاتة", "كيك رد فلفت", "كيك جزر", "تشيز كيك"],
+  "مكسرات": [
+    "فستق حلبي", "كاجو", "لوز", "جوز", "بندق", "فستق إيراني", "فستق تركي",
+    "فستق أمريكي", "فستق صيني", "فستق محمص", "فستق طازج", "فستق مقشر",
+    "فستق بقشره", "كاجو محمص", "كاجو ني", "لوز محمص", "لوز ني", "جوز محمص",
+    "جوز ني", "بندق محمص"
+  ],
+  "جوكليت": [
+    "جوكليت", "شوكولاتة بلجيكية", "شوكولاتة سويسرية", "شوكولاتة بالحليب",
+    "شوكولاتة داكنة", "شوكولاتة بيضاء", "شوكولاتة بالبندق", "شوكولاتة بالفستق",
+    "شوكولاتة باللوز", "شوكولاتة بالكراميل", "شوكولاتة بملح البحر", "شوكولاتة مشكلة",
+    "ترافل شوكولاتة", "شوكولاتة مع حبوب", "شوكولاتة برتقال", "شوكولاتة نعناع",
+    "شوكولاتة فراولة", "شوكولاتة موكا", "شوكولاتة كراميل", "شوكولاتة بندق كاملة"
+  ]
+};
+
+// خيارات الوزن
+const regularWeightOptions = [
+  { value: "0.5", label: "½ كيلو", multiplier: 0.6 },
+  { value: "1", label: "1 كيلو", multiplier: 1 },
+  { value: "2", label: "2 كيلو", multiplier: 1.8 }
+];
+
+const cakeWeightOptions = [
+  { value: "small", label: "صغير", multiplier: 0.5 },
+  { value: "large", label: "كبير", multiplier: 1.5 }
+];
+
+// ===== دوال الدفع =====
+document.addEventListener('DOMContentLoaded', function() {
+  document.querySelectorAll('input[name="paymentMethod"]').forEach(radio => {
+    radio.addEventListener('change', function() {
+      paymentMethod = this.value;
+      const transferUpload = document.getElementById('transferUpload');
+      
+      if (paymentMethod === 'transfer') {
+        transferUpload.style.display = 'block';
+      } else {
+        transferUpload.style.display = 'none';
+        removeImage();
+      }
+    });
+  });
+
+  document.getElementById('fileInput').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (file) {
+      if (!file.type.match('image.*')) {
+        alert('❌ الرجاء اختيار ملف صورة فقط (JPG, PNG, GIF)');
+        return;
+      }
+      
+      if (file.size > 5 * 1024 * 1024) {
+        alert('❌ حجم الصورة كبير جداً. الرجاء اختيار صورة أقل من 5 ميجابايت');
+        return;
+      }
+      
+      document.getElementById('selectedFileName').textContent = file.name;
+      document.getElementById('fileNameDisplay').style.display = 'block';
+      
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        transferImage = e.target.result;
+        document.getElementById('previewImage').src = e.target.result;
+        document.getElementById('previewArea').style.display = 'block';
+      };
+      reader.readAsDataURL(file);
+    }
+  });
+});
+
+function removeImage() {
+  transferImage = null;
+  document.getElementById('previewArea').style.display = 'none';
+  document.getElementById('fileNameDisplay').style.display = 'none';
+  document.getElementById('fileInput').value = '';
+}
+
+// دوال الكمية
+function increaseQuantity(productId) {
+  let currentQty = quantities[productId] || 1;
+  if (currentQty < 10) {
+    quantities[productId] = currentQty + 1;
+    updateQuantityDisplay(productId);
+  }
+}
+
+function decreaseQuantity(productId) {
+  let currentQty = quantities[productId] || 1;
+  if (currentQty > 1) {
+    quantities[productId] = currentQty - 1;
+    updateQuantityDisplay(productId);
+  }
+}
+
+function updateQuantityDisplay(productId) {
+  let qty = quantities[productId] || 1;
+  document.getElementById(`quantity-${productId}`).textContent = qty;
+  
+  let weight = selectedWeights[productId] || { multiplier: 1 };
+  let basePrice = getBasePriceForProduct(productId);
+  let total = qty * basePrice * weight.multiplier;
+  document.getElementById(`total-${productId}`).innerHTML = 
+    `السعر الإجمالي: <span>${Math.round(total).toLocaleString()} د.ع</span>`;
+}
+
+function getBasePriceForProduct(productId) {
+  let parts = productId.split('-');
+  let category = parts[0];
+  let index = parseInt(parts[1]);
+  let productKey = categoryProducts[category][index];
+  return productsData[productKey].basePrice;
+}
+
+function addToCartWithQuantity(productId) {
+  let qty = quantities[productId] || 1;
+  let weight = selectedWeights[productId] || { multiplier: 1, label: "1 كيلو" };
+  let basePrice = getBasePriceForProduct(productId);
+  let finalPrice = Math.round(basePrice * weight.multiplier * qty);
+  
+  let parts = productId.split('-');
+  let category = parts[0];
+  let index = parseInt(parts[1]);
+  let productKey = categoryProducts[category][index];
+  let productName = productsData[productKey].name;
+  
+  shoppingCart.push({
+    name: productName,
+    price: finalPrice,
+    weight: weight.label,
+    quantity: qty
+  });
+  
+  updateCart();
+  
+  let btn = event.target;
+  let originalText = btn.innerHTML;
+  btn.innerHTML = '<i class="fas fa-check"></i> تم';
+  setTimeout(() => { btn.innerHTML = originalText; }, 1000);
+}
+
+function openCategoryDetails(category) {
+  document.getElementById("categories").classList.remove("active");
+  document.getElementById("details").classList.add("active");
+  
+  const titles = {
+    "بقلاوة": "🥟 بقلاوة (10 أصناف) 🔥",
+    "كيكات": "🍰 كيكات (5 أصناف) 🔥",
+    "مكسرات": "🥜 مكسرات (20 صنف) 🔥",
+    "جوكليت": "🍫 جوكليت (20 صنف) 🔥"
+  };
+  document.getElementById("sectionTitle").innerText = titles[category] || category;
+  
+  let productsGrid = document.getElementById("productsGrid");
+  productsGrid.innerHTML = "";
+  
+  const weightOptions = (category === "كيكات") ? cakeWeightOptions : regularWeightOptions;
+  
+  categoryProducts[category].forEach((productKey, index) => {
+    let item = productsData[productKey];
+    let productId = `${category}-${index}`;
+    
+    quantities[productId] = 1;
+    
+    let weightOptionsHtml = "";
+    weightOptions.forEach(opt => {
+      let isSelected = (category === "كيكات" && opt.value === "small") || 
+                       (category !== "كيكات" && opt.value === "1") ? "selected" : "";
+      weightOptionsHtml += `
+        <div class="weight-option ${isSelected}" 
+             onclick="selectWeight('${productId}', ${opt.multiplier}, '${opt.label}', ${item.basePrice})">
+          ${opt.label}
+        </div>
+      `;
+    });
+    
+    productsGrid.innerHTML += `
+      <div class="card">
+        <img src="${item.image}" class="small-image">
+        <h4>${item.name}</h4>
+        <p class="card-description">${item.description}</p>
+        <div class="base-price">السعر الأساسي: ${item.basePrice.toLocaleString()} د.ع</div>
+        
+        <div class="weight-select" id="weight-${productId}">
+          <label>الوزن:</label>
+          <div class="weight-options">
+            ${weightOptionsHtml}
+          </div>
+        </div>
+        
+        <div class="quantity-selector">
+          <button class="quantity-btn" onclick="decreaseQuantity('${productId}')">−</button>
+          <span class="quantity-number" id="quantity-${productId}">1</span>
+          <button class="quantity-btn" onclick="increaseQuantity('${productId}')">+</button>
+        </div>
+        
+        <div class="total-price" id="total-${productId}">
+          السعر الإجمالي: <span>${item.basePrice.toLocaleString()} د.ع</span>
+        </div>
+        
+        <button onclick="addToCartWithQuantity('${productId}')">
+          <i class="fas fa-cart-plus"></i> إضافة للسلة
+        </button>
+      </div>`;
+      
+    let defaultMultiplier = (category === "كيكات") ? 0.5 : 1;
+    let defaultLabel = (category === "كيكات") ? "صغير" : "1 كيلو";
+    selectedWeights[productId] = { multiplier: defaultMultiplier, label: defaultLabel, price: item.basePrice * defaultMultiplier };
+  });
+}
+
+function selectWeight(productId, multiplier, label, basePrice) {
+  selectedWeights[productId] = { multiplier, label };
+  let container = document.getElementById(`weight-${productId}`);
+  let options = container.querySelectorAll('.weight-option');
+  options.forEach(opt => opt.classList.remove('selected'));
+  event.target.classList.add('selected');
+  
+  updateQuantityDisplay(productId);
+}
+
+function updateCart() {
+  let total = 0, html = "";
+  if (shoppingCart.length === 0) {
+    html = '<div class="empty-cart"><i class="fas fa-shopping-basket"></i><br>السلة فارغة</div>';
+  } else {
+    shoppingCart.forEach((item, index) => {
+      total += item.price;
+      html += `
+        <div class="cart-item">
+          <div class="cart-item-header">
+            <span class="cart-item-name">${item.name}</span>
+            <span class="cart-item-price">${item.price.toLocaleString()} د.ع</span>
+          </div>
+          <div class="cart-item-details">
+            ${item.weight ? `<span class="cart-item-weight">⚖️ ${item.weight}</span>` : ''}
+            ${item.quantity ? `<span class="cart-item-quantity">🔢 الكمية: ${item.quantity}</span>` : ''}
+          </div>
+          <div class="cart-item-footer">
+            <button class="delete-btn" onclick="removeFromCart(${index})">
+              <i class="fas fa-trash-alt"></i> حذف
+            </button>
+          </div>
+        </div>`;
+    });
+  }
+  document.getElementById("cartItems").innerHTML = html;
+  document.getElementById("totalPrice").innerHTML = `<span>المجموع:</span> <span>${total.toLocaleString()} د.ع</span>`;
+  document.getElementById("cartCount").innerText = shoppingCart.length;
+  localStorage.setItem("cartData", JSON.stringify(shoppingCart));
+}
+updateCart();
+
+function goBack() {
+  document.getElementById("details").classList.remove("active");
+  document.getElementById("categories").classList.add("active");
+}
+
+function removeFromCart(index) {
+  shoppingCart.splice(index, 1);
+  updateCart();
+}
+
+function clearCart() {
+  if (shoppingCart.length === 0) {
+    alert("السلة فارغة");
+    return;
+  }
+  if (confirm("تفريغ السلة؟")) {
+    shoppingCart = [];
+    updateCart();
+  }
+}
+
+function toggleCart() {
+  const cart = document.getElementById("cartSidebar");
+  const overlay = document.getElementById("overlay");
+  
+  cart.classList.toggle("open");
+  overlay.classList.toggle("active");
+  document.body.classList.toggle("cart-open");
+  
+  if (!isMapInitialized) initMap();
+}
+
+function closeCart() {
+  const cart = document.getElementById("cartSidebar");
+  const overlay = document.getElementById("overlay");
+  
+  cart.classList.remove("open");
+  overlay.classList.remove("active");
+  document.body.classList.remove("cart-open");
+}
+
+// دوال الخريطة
+function initMap() {
+  if (!isMapInitialized) {
+    map = L.map('map', { zoomControl: false }).setView([QURNAH_LAT, QURNAH_LNG], 15);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+    
+    var customIcon = L.divIcon({
+      className: 'custom-marker',
+      html: '<div class="location-marker"></div>',
+      iconSize: [18, 18],
+      iconAnchor: [9, 9]
+    });
+    
+    marker = L.marker([QURNAH_LAT, QURNAH_LNG], { icon: customIcon, draggable: true }).addTo(map);
+    
+    marker.on('dragend', function(e) {
+      var pos = marker.getLatLng();
+      lat = pos.lat;
+      lng = pos.lng;
+      updateLocationInfo();
+    });
+    
+    map.on('click', function(e) {
+      lat = e.latlng.lat;
+      lng = e.latlng.lng;
+      marker.setLatLng([lat, lng]);
+      updateLocationInfo();
+    });
+    
+    lat = QURNAH_LAT;
+    lng = QURNAH_LNG;
+    isMapInitialized = true;
+    updateLocationInfo();
+  }
+}
+
+function updateLocationInfo() {
+  if (lat && lng) {
+    document.getElementById('locationInfo').innerHTML = 
+      `<i class="fas fa-map-pin" style="color: #FFD54F;"></i> الإحداثيات: ${lng.toFixed(6)}, ${lat.toFixed(6)}`;
+  }
+}
+
+function updateMapLocation(newLat, newLng) {
+  if (map && marker) {
+    map.setView([newLat, newLng], 15);
+    marker.setLatLng([newLat, newLng]);
+    lat = newLat;
+    lng = newLng;
+    updateLocationInfo();
+  }
+}
+
+window.onload = function() { 
+  initMap(); 
+};
+
+function getLocation() {
+  navigator.geolocation.getCurrentPosition(pos => {
+    updateMapLocation(pos.coords.latitude, pos.coords.longitude);
+  }, () => alert("❌ فشل تحديد الموقع"));
+}
+
+function confirmLocation() {
+  if (lat && lng) {
+    confirmedLocation = "https://www.google.com/maps?q=" + lat + "," + lng;
+    alert("✅ تم تأكيد العنوان");
+  } else {
+    alert("❌ حدد الموقع أولاً");
+  }
+}
+
+function generateOrderNumber() {
+  return "ORD-" + Math.floor(100000 + Math.random() * 900000);
+}
+
+// ===== دالة إرسال الطلب =====
+async function sendOrder() {
+  let name = document.getElementById("customerName").value.trim();
+  let phone = document.getElementById("customerPhone").value.trim();
+  let address = document.getElementById("customerAddress").value.trim();
+  
+  if (!name || !phone || !address) {
+    alert("❌ أدخل جميع البيانات");
+    return;
+  }
+  if (shoppingCart.length === 0) {
+    alert("❌ السلة فارغة");
+    return;
+  }
+
+  if (paymentMethod === 'transfer' && !transferImage) {
+    alert("❌ الرجاء إرفاق صورة وصل التحويل");
+    return;
+  }
+
+  let order = generateOrderNumber();
+  let total = 0;
+  
+  let msg = "";
+  
+  msg += "🍰 *طلب جديد - حلويات شجرة آدم* 🍰\n";
+  msg += "━━━━━━━━━━━━━━\n";
+  msg += "📋 *رقم الطلب:* " + order + "\n";
+  msg += "━━━━━━━━━━━━━━\n\n";
+  
+  shoppingCart.forEach(item => {
+    msg += "🟢 *" + item.name + "*\n";
+    if (item.weight) msg += "   ⚖️ الوزن: " + item.weight + "\n";
+    if (item.quantity) msg += "   🔢 الكمية: " + item.quantity + "\n";
+    msg += "   💰 السعر: " + item.price.toLocaleString() + " د.ع\n\n";
+    total += item.price;
+  });
+
+  msg += "━━━━━━━━━━━━━━\n";
+  msg += "💰 *المجموع:* " + total.toLocaleString() + " د.ع\n";
+  msg += "━━━━━━━━━━━━━━\n\n";
+  
+  if (paymentMethod === 'cash') {
+    msg += "💵 *طريقة الدفع:* الدفع عند الاستلام (كاش)\n";
+  } else {
+    msg += "💳 *طريقة الدفع:* تحويل بنكي (كي كارد)\n";
+    msg += "📱 *رقم الحساب:* 4180451504 (أرسل المبلغ على هذا الرقم)\n";
+    
+    if (transferImage) {
+      msg += "📸 *صورة التحويل:*\n";
+      msg += transferImage + "\n\n";
+    }
+  }
+  
+  msg += "━━━━━━━━━━━━━━\n\n";
+  
+  msg += "👤 *بيانات الزبون:*\n";
+  msg += "📌 " + name + "\n";
+  msg += "📞 " + phone + "\n";
+  msg += "🏠 " + address + "\n";
+  
+  if (confirmedLocation) msg += "📍 " + confirmedLocation + "\n";
+  else if (lat && lng) msg += "📍 https://www.google.com/maps?q=" + lat + "," + lng + "\n";
+  
+  msg += "━━━━━━━━━━━━━━\n";
+  msg += "✅ شكراً لتسوقكم معنا";
+
+  let encodedMsg = encodeURIComponent(msg);
+  
+  window.open("https://wa.me/" + storePhone + "?text=" + encodedMsg, "_blank");
+  
+  alert("✅ تم إرسال الطلب");
+}
+
+// ===== تسجيل Service Worker للتطبيق PWA =====
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('/sw.js').then(function(registration) {
+      console.log('✅ Service Worker registered successfully');
+    }, function(error) {
+      console.log('❌ Service Worker registration failed:', error);
+    });
+  });
+}
+</script>
+
+<!-- بداية كود manifest.json المضمن -->
+<script type="application/json" id="manifest-json">
+{
+  "name": "حلويات شجرة آدم",
+  "short_name": "شجرة آدم",
+  "description": "تطبيق حلويات شجرة آدم - أفضل الحلويات والمكسرات في العراق",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0E0E12",
+  "theme_color": "#6C4BD3",
+  "orientation": "portrait",
+  "categories": ["food", "shopping", "dessert"],
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "https://i.postimg.cc/your-image-id/1000303749.png",
+      "sizes": "72x72",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "https://i.postimg.cc/your-image-id/1000303749.png",
+      "sizes": "96x96",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "https://i.postimg.cc/your-image-id/1000303749.png",
+      "sizes": "128x128",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "https://i.postimg.cc/your-image-id/1000303749.png",
+      "sizes": "144x144",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "https://i.postimg.cc/your-image-id/1000303749.png",
+      "sizes": "152x152",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "https://i.postimg.cc/your-image-id/1000303749.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "https://i.postimg.cc/your-image-id/1000303749.png",
+      "sizes": "384x384",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "https://i.postimg.cc/your-image-id/1000303749.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "splash_pages": null,
+  "prefer_related_applications": false
+}
+</script>
+
+<!-- تحويل JSON إلى manifest حقيقي -->
+<script>
+(function() {
+  const manifestJson = document.getElementById('manifest-json').textContent;
+  const manifestBlob = new Blob([manifestJson], {type: 'application/json'});
+  const manifestUrl = URL.createObjectURL(manifestBlob);
+  
+  const link = document.createElement('link');
+  link.rel = 'manifest';
+  link.href = manifestUrl;
+  document.head.appendChild(link);
+})();
+</script>
+<!-- نهاية كود manifest -->
+
+</body>
+</html>
